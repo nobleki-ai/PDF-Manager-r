@@ -23,7 +23,11 @@ impl Drop for Env {
 fn env() -> Env {
     let exe = qpdf::locate(None).expect("QPDF wasn't found for the tests");
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("PdfManagerRustTests-{}-{nanos}", std::process::id()));
+    // macOS clocks only tick in microseconds, so tests starting together could share a folder (and
+    // one test's cleanup would delete another's files). A counter makes every folder unique.
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("PdfManagerRustTests-{}-{nanos}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     Env { dir, exe }
 }
