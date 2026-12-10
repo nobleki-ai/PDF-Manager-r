@@ -1,4 +1,6 @@
 //! PDF Manager for Windows, macOS and Linux. The PDF work is done by QPDF.
+// No console window behind the program on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
 mod help;

@@ -8,6 +8,18 @@ const EXE: &str = "qpdf.exe";
 #[cfg(not(windows))]
 const EXE: &str = "qpdf";
 
+/// A command that never opens a console window on Windows.
+pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
 /// Looks for QPDF: next to the program (`qpdf/bin`), in a `tools/qpdf` folder up the tree
 /// (as when running from the source folder), then on the PATH.
 pub fn locate(saved: Option<&Path>) -> Option<PathBuf> {
@@ -44,7 +56,7 @@ pub fn locate(saved: Option<&Path>) -> Option<PathBuf> {
 
 /// The version text, such as "12.4.3", or None when this isn't a working QPDF.
 pub fn version(exe: &Path) -> Option<String> {
-    let out = Command::new(exe).arg("--version").output().ok()?;
+    let out = command(exe).arg("--version").output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -64,7 +76,7 @@ pub enum Inspection {
 }
 
 pub fn inspect(exe: &Path, pdf: &Path, password: Option<&str>) -> Inspection {
-    let mut cmd = Command::new(exe);
+    let mut cmd = command(exe);
     if let Some(p) = password.filter(|p| !p.is_empty()) {
         cmd.arg(format!("--password={p}"));
     }
@@ -130,7 +142,7 @@ pub fn run(exe: &Path, args: &[String], work: &Path, should_stop: impl Fn() -> b
     if let Err(e) = written {
         return QpdfResult { exit_code: 2, output: e.to_string() };
     }
-    let spawned = Command::new(exe)
+    let spawned = command(exe)
         .arg(format!("@{}", arg_file.to_string_lossy()))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -185,7 +197,7 @@ pub fn run(exe: &Path, args: &[String], work: &Path, should_stop: impl Fn() -> b
 /// Whether a file has a password or limits: QPDF's `--is-encrypted` ends with 0 when it does
 /// and 2 when it doesn't, and needs no password to tell.
 pub fn is_encrypted(exe: &Path, pdf: &Path) -> Option<bool> {
-    let out = Command::new(exe).arg("--is-encrypted").arg(pdf).output().ok()?;
+    let out = command(exe).arg("--is-encrypted").arg(pdf).output().ok()?;
     match out.status.code() {
         Some(0) => Some(true),
         Some(2) => Some(false),

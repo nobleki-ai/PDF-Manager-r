@@ -51,16 +51,16 @@ On Linux, install the usual windowing libraries first (for example `libxkbcommon
 
 The program looks for QPDF in this order: a `qpdf` folder next to the program (`qpdf/bin/qpdf`), `tools/qpdf/bin/qpdf` in the source folder, the Windows version's bundled copy, then your `PATH`.
 
-`scripts/fetch-qpdf.sh` (macOS, Linux) and `scripts/fetch-qpdf.ps1` (Windows) download [QPDF 12.4.3](https://github.com/qpdf/qpdf/releases/tag/v12.4.3) for your computer, check its SHA-256 and unpack it to `tools/qpdf`:
+`scripts/fetch-qpdf.sh` (macOS, Linux) and `scripts/fetch-qpdf.ps1` (Windows) download [QPDF 12.4.2](https://github.com/qpdf/qpdf/releases/tag/v12.4.2) for your computer, check its SHA-256 and unpack it to `tools/qpdf`:
 
 | System | Download used |
 |---|---|
-| Windows, x86_64 | `qpdf-12.4.3-mingw64.zip` |
-| Windows, ARM64 | `qpdf-12.4.3-msvc-arm64.zip` |
-| macOS, Apple silicon | `qpdf-12.4.3-bin-macos-arm64.zip` |
-| macOS, Intel | `qpdf-12.4.3-bin-macos-x86_64.zip` |
-| Linux, x86_64 | `qpdf-12.4.3-bin-linux-x86_64.zip` |
-| Linux, aarch64 | `qpdf-12.4.3-bin-linux-aarch64.zip` |
+| Windows, x86_64 | `qpdf-12.4.2-mingw64.zip` |
+| Windows, ARM64 | `qpdf-12.4.2-msvc-arm64.zip` |
+| macOS, Apple silicon | `qpdf-12.4.2-bin-macos-arm64.zip` |
+| macOS, Intel | `qpdf-12.4.2-bin-macos-x86_64.zip` |
+| Linux, x86_64 | `qpdf-12.4.2-bin-linux-x86_64.zip` |
+| Linux, aarch64 | `qpdf-12.4.2-bin-linux-aarch64.zip` |
 
 ## Packages for every system
 
@@ -70,7 +70,7 @@ The program looks for QPDF in this order: a `qpdf` folder next to the program (`
 | macOS Apple silicon / Intel | `scripts/package.sh` | `dist/pdfmanager-macos-<arch>.tar.gz` |
 | Linux x86_64 / aarch64 | `scripts/package.sh` | `dist/pdfmanager-linux-<arch>.tar.gz` |
 
-Each holds the program and QPDF 12.4.3 (`qpdf/bin/qpdf`), so there is nothing else to install: unzip and run. Build each system's package on a matching computer. The Windows script was run here and its package checked (33 MB, bundled QPDF found and running). The macOS and Linux scripts could not be run on real machines yet; their download names and checksums come from the release page, and the zip layout was checked on the macOS arm64 file.
+Each holds the program and QPDF 12.4.2 (`qpdf/bin/qpdf`), so there is nothing else to install: unzip and run. Build each system's package on a matching computer. The Windows script was run here and its package checked (33 MB, bundled QPDF found and running). The macOS and Linux scripts could not be run on real machines yet; their download names and checksums come from the release page, and the zip layout was checked on the macOS arm64 file.
 
 **GitHub Actions:** `.github/workflows/build.yml` builds, tests and packages all six targets (Windows, macOS and Linux, each on x86_64 and ARM) on every push and pull request, and attaches the packages to a GitHub release when you push a tag such as `v0.2.0`. Put this folder at the root of the repository, or move the workflow to the repository's `.github/workflows` and add a `working-directory` default. It hasn't run on GitHub yet.
 

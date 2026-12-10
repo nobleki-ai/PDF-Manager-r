@@ -316,7 +316,7 @@ impl HelpState {
             }
             ui.add_space(8.0);
             ui.label(RichText::new("Credits").size(16.0).strong());
-            ui.label("QPDF is © Jay Berkenbilt and Manfred Holger, under the Apache License 2.0 (qpdf.sourceforge.io). Its licence files are in the qpdf folder next to the program.");
+            ui.label("QPDF is © Jay Berkenbilt and Manfred Holger, under the Apache License 2.0 (qpdf.sourceforge.io). Its licence is on its website.");
             return;
         }
         if topic == "Page ranges" {

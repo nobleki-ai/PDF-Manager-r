@@ -210,7 +210,7 @@ fn external(tool: &str, pdf: &Path, page: u32, temp: &Path) -> Result<Vec<u8>, S
     let program = find_program(tool).ok_or_else(|| "not installed".to_string())?;
     let out = temp.join(format!("page-{}-{page}", std::process::id()));
     let png_path = if tool == "pdftoppm" {
-        let status = Command::new(&program)
+        let status = crate::qpdf::command(&program)
             .args(["-png", "-singlefile", "-f", &page.to_string(), "-l", &page.to_string(), "-scale-to-x", &PICTURE_WIDTH.to_string(), "-scale-to-y", "-1"])
             .arg(pdf)
             .arg(&out)
@@ -222,7 +222,7 @@ fn external(tool: &str, pdf: &Path, page: u32, temp: &Path) -> Result<Vec<u8>, S
         out.with_extension("png")
     } else {
         let target = out.with_extension("png");
-        let status = Command::new(&program)
+        let status = crate::qpdf::command(&program)
             .args(["draw", "-q", "-w", &PICTURE_WIDTH.to_string(), "-o"])
             .arg(&target)
             .arg(pdf)

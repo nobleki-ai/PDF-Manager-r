@@ -1,5 +1,5 @@
 # Builds, tests and packages PDF Manager for Windows, macOS and Linux (x86_64 and ARM).
-# Each package holds the program and QPDF 12.4.3, so nothing else needs installing.
+# Each package holds the program and QPDF 12.4.2, so nothing else needs installing.
 #
 # Runs on every push and pull request; pushing a tag such as v0.2.0 also makes a GitHub release
 # with all packages attached.
