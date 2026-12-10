@@ -1,0 +1,20 @@
+[package]
+name = "pdfmanager"
+version = "0.1.0"
+edition = "2021"
+description = "PDF Manager for Windows, macOS and Linux: combine, merge, extract, arrange, encrypt, rotate, stamp and shrink PDFs with QPDF"
+
+[profile.release]
+opt-level = 3
+codegen-units = 4
+strip = true
+
+[dependencies]
+eframe = "0.38.0"
+egui_extras = "0.38.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = "0.18.0"
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101.0", features = ["Data_Pdf", "Storage", "Storage_Streams", "Foundation", "Win32_System_WinRT"] }
+

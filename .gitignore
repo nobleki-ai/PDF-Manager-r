@@ -1,0 +1,6 @@
+target/
+.link-stubs/
+shots/
+dist/
+tools/
+
