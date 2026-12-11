@@ -5,12 +5,14 @@ edition = "2021"
 description = "PDF Manager for Windows, macOS and Linux: combine, merge, extract, arrange, encrypt, rotate, stamp and shrink PDFs with QPDF"
 
 [profile.release]
-opt-level = 3
-codegen-units = 4
+opt-level = "s"
+codegen-units = 1
+lto = "fat"
+panic = "abort"
 strip = true
 
 [dependencies]
-eframe = "0.38.0"
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "system_fonts", "x11", "wayland"] }
 egui_extras = "0.38.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 rfd = "0.18.0"

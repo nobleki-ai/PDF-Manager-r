@@ -44,6 +44,11 @@ try {
     # Only the bin folder is needed to run; leave out docs, headers and libraries.
     New-Item -ItemType Directory -Force $Dest | Out-Null
     Copy-Item (Join-Path $root 'bin') (Join-Path $Dest 'bin') -Recurse
+    # The app only runs qpdf.exe; these two extra tools are not needed.
+    foreach ($extra in 'fix-qdf.exe', 'zlib-flate.exe') {
+        $path = Join-Path $Dest "bin\$extra"
+        if (Test-Path $path) { Remove-Item $path -Force }
+    }
     Write-Host "QPDF $Version ($Target) is in $Dest"
     & (Join-Path $Dest 'bin\qpdf.exe') --version | Select-Object -First 1
 }
