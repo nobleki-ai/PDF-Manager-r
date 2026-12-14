@@ -61,12 +61,26 @@ fn parse_args() -> Startup {
     s
 }
 
+/// The window and taskbar icon: the same logo as the header, from a small embedded picture.
+fn window_icon() -> egui::IconData {
+    let png = include_bytes!("../assets/icon.png");
+    match image::load_from_memory_with_format(png, image::ImageFormat::Png) {
+        Ok(img) => {
+            let img = img.to_rgba8();
+            let (width, height) = img.dimensions();
+            egui::IconData { rgba: img.into_raw(), width, height }
+        }
+        Err(_) => egui::IconData::default(),
+    }
+}
+
 fn main() -> eframe::Result {
     let startup = parse_args();
     let quiet = startup.screenshot.is_some();
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("PDF Manager")
+        .with_icon(window_icon())
+        .with_title("PDF Manager -R")
         .with_inner_size([1180.0, 940.0])
         .with_min_inner_size([1000.0, 760.0])
         .with_drag_and_drop(true);
@@ -84,7 +98,7 @@ fn main() -> eframe::Result {
     };
 
     eframe::run_native(
-        "PDF Manager",
+        "PDF Manager -R",
         options,
         Box::new(move |cc| Ok(Box::new(app::PdfManagerApp::new(cc, startup.clone())))),
     )

@@ -33,6 +33,8 @@ pub struct RunFlow {
     handle: Option<Handle>,
     prompt: Option<Prompt>,
     replace: Option<Vec<String>>,
+    /// The request that found those files, kept so a free numbered name can be looked for.
+    replace_request: Option<planner::Request>,
     replace_ok: bool,
     layer_passwords: HashMap<String, String>,
     skipped: usize,
@@ -245,6 +247,7 @@ impl PdfManagerApp {
         let conflicts = planner::find_conflicts(&request);
         if !conflicts.is_empty() && !self.flow.replace_ok {
             self.flow.replace = Some(conflicts);
+            self.flow.replace_request = Some(request.clone());
             return;
         }
 
@@ -336,6 +339,7 @@ impl PdfManagerApp {
         }
 
         let mut replace_answer: Option<bool> = None;
+        let mut keep_both = false;
         if let Some(list) = &self.flow.replace {
             egui::Window::new("Replace existing files?")
                 .collapsible(false)
@@ -361,8 +365,31 @@ impl PdfManagerApp {
                         if ui.add(ok).clicked() {
                             replace_answer = Some(true);
                         }
+                        if ui.add(egui::Button::new("Keep both (add a number)").min_size(Vec2::new(0.0, 34.0))).clicked() {
+                            keep_both = true;
+                        }
                     });
                 });
+        }
+        if keep_both {
+            // Name the new file "name (2)", "name (3)" … using the first name nothing already has.
+            if let Some(mut req) = self.flow.replace_request.take() {
+                let base = planner::clean_name(&req.output_name);
+                let mut chosen = None;
+                for n in 2..1000 {
+                    req.output_name = format!("{base} ({n})");
+                    if planner::find_conflicts(&req).is_empty() {
+                        chosen = Some(req.output_name.clone());
+                        break;
+                    }
+                }
+                if let Some(name) = chosen {
+                    self.output_name = name;
+                    self.name_edited = true;
+                    self.flow.replace = None;
+                    self.set_status("Saving under a new name so nothing is replaced.", Kind::Normal);
+                }
+            }
         }
         match replace_answer {
             Some(true) => {

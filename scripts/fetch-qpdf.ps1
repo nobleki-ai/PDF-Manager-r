@@ -26,9 +26,19 @@ if (-not $Dest) { $Dest = Join-Path (Split-Path $PSScriptRoot -Parent) 'tools\qp
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("qpdf-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 try {
-    Write-Host "Downloading $zip ..."
+    # Downloads are kept in tools\download so a second run (or a cached GitHub build) skips the download.
+    $cacheDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'tools\download'
+    New-Item -ItemType Directory -Force $cacheDir | Out-Null
+    $cached = Join-Path $cacheDir $zip
     $zipPath = Join-Path $tmp $zip
-    Invoke-WebRequest "$Base/$zip" -OutFile $zipPath
+    if (Test-Path $cached) {
+        Write-Host "Using the saved copy of $zip"
+        Copy-Item $cached $zipPath
+    } else {
+        Write-Host "Downloading $zip ..."
+        Invoke-WebRequest "$Base/$zip" -OutFile $zipPath
+        Copy-Item $zipPath $cached
+    }
     $actual = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actual -ne $sha) { throw "Checksum mismatch for ${zip}: expected $sha, got $actual" }
 

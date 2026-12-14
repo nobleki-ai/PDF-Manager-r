@@ -11,11 +11,16 @@ pub struct Settings {
     pub last_input_folder: Option<PathBuf>,
     pub include_subfolders: bool,
     pub qpdf_path: Option<PathBuf>,
+    /// Window zoom in percent (100, 120, 130 …).
+    pub zoom: u32,
 }
+
+/// The zoom levels offered next to the theme.
+pub const ZOOMS: [u32; 4] = [100, 120, 130, 150];
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: ThemeChoice::Auto, last_input_folder: None, include_subfolders: false, qpdf_path: None }
+        Settings { theme: ThemeChoice::Auto, last_input_folder: None, include_subfolders: false, qpdf_path: None, zoom: 100 }
     }
 }
 
@@ -44,6 +49,7 @@ impl Settings {
                 "last_input_folder" if !value.is_empty() => s.last_input_folder = Some(PathBuf::from(value)),
                 "include_subfolders" => s.include_subfolders = value == "true",
                 "qpdf_path" if !value.is_empty() => s.qpdf_path = Some(PathBuf::from(value)),
+                "zoom" => s.zoom = value.parse().ok().filter(|z| ZOOMS.contains(z)).unwrap_or(100),
                 _ => {}
             }
         }
@@ -57,10 +63,11 @@ impl Settings {
             ThemeChoice::Auto => "auto",
         };
         format!(
-            "theme={theme}\nlast_input_folder={}\ninclude_subfolders={}\nqpdf_path={}\n",
+            "theme={theme}\nlast_input_folder={}\ninclude_subfolders={}\nqpdf_path={}\nzoom={}\n",
             self.last_input_folder.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             self.include_subfolders,
             self.qpdf_path.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            self.zoom,
         )
     }
 
@@ -90,6 +97,7 @@ mod tests {
             last_input_folder: Some(PathBuf::from("/some/folder with spaces")),
             include_subfolders: true,
             qpdf_path: Some(PathBuf::from("/opt/qpdf/bin/qpdf")),
+            zoom: 130,
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
         assert_eq!(Settings::parse(""), Settings::default());

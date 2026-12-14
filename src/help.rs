@@ -86,7 +86,7 @@ use Block::*;
 fn blocks(topic: &str) -> Vec<Block> {
     match topic {
         "Getting started" => vec![
-            Para("PDF Manager works in three steps, from the top of the window to the bottom."),
+            Para("PDF Manager -R works in three steps, from the top of the window to the bottom."),
             Heading("1. Add your PDFs"),
             Para("Click Add PDF to pick files, or Add Folder to add every PDF in a folder (tick Include subfolders to look in the folders inside it too). You can also drag files and folders onto the list. Move Up, Move Down and Sort A–Z set the order; select a row and click Remove, or press Delete, to take it off the list."),
             Heading("2. Choose what to do"),
@@ -102,7 +102,7 @@ fn blocks(topic: &str) -> Vec<Block> {
             Bullet("Nothing is saved unless QPDF finishes and the new PDF opens correctly."),
         ],
         "What's new" => vec![
-            Para("Recent additions to PDF Manager:"),
+            Para("Recent additions to PDF Manager -R:"),
             Term("macOS and Linux", "the same app now runs on Windows, macOS and Linux."),
             Term("Page pictures", "Arrange Pages shows real pictures of the pages, drawn by the system's own PDF viewer where there is one."),
             Term("Help and saved settings", "this Help window (press F1 for the topic about what you're doing), and the app now remembers your theme, the last folder you added PDFs from, Include subfolders and the QPDF you chose."),
@@ -245,7 +245,7 @@ impl HelpState {
         let mut open = true;
         let screen = ctx.content_rect();
         let size = Vec2::new((screen.width() - 60.0).min(1000.0), (screen.height() - 60.0).min(720.0));
-        egui::Window::new("PDF Manager Help")
+        egui::Window::new("PDF Manager -R Help")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -306,7 +306,7 @@ impl HelpState {
     fn content(&self, ui: &mut egui::Ui, p: &Palette, qpdf_status: &str) {
         let topic = TOPICS[self.topic];
         if topic == "About" {
-            ui.label(RichText::new("PDF Manager").size(17.0).strong());
+            ui.label(RichText::new("PDF Manager -R").size(17.0).strong());
             ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
             ui.add_space(8.0);
             ui.label("Combine, merge, extract, arrange, protect and unlock, rotate, stamp and shrink PDFs, on Windows, macOS and Linux. All the PDF work is done by QPDF, a free and widely used PDF tool. Page pictures are drawn by the system's own PDF viewer.");

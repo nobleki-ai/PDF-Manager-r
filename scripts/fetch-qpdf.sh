@@ -36,8 +36,17 @@ zip="qpdf-${VERSION}-bin-${target}.zip"
 tmp="$(mktemp -d)"
 trap 'rm -r "$tmp"' EXIT
 
-echo "Downloading $zip ..."
-curl -fL --retry 3 -o "$tmp/$zip" "$BASE/$zip"
+# Downloads are kept in tools/download so a second run (or a cached GitHub build) skips the download.
+cache="$here/tools/download"
+mkdir -p "$cache"
+if [ -f "$cache/$zip" ]; then
+  echo "Using the saved copy of $zip"
+  cp "$cache/$zip" "$tmp/$zip"
+else
+  echo "Downloading $zip ..."
+  curl -fL --retry 3 -o "$tmp/$zip" "$BASE/$zip"
+  cp "$tmp/$zip" "$cache/$zip"
+fi
 
 if command -v sha256sum >/dev/null 2>&1; then actual="$(sha256sum "$tmp/$zip" | cut -d' ' -f1)"
 else actual="$(shasum -a 256 "$tmp/$zip" | cut -d' ' -f1)"; fi

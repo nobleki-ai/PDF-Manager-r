@@ -39,6 +39,8 @@ pub struct PdfManagerApp {
     files: Vec<PdfFile>,
     selected: BTreeSet<usize>,
     anchor: Option<usize>,
+    /// The list row being dragged by its handle.
+    drag_from: Option<usize>,
     include_subfolders: bool,
     last_input_folder: Option<PathBuf>,
     settings: Settings,
@@ -87,6 +89,7 @@ impl PdfManagerApp {
         let system_dark = cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark);
         let palette = Palette::resolve(theme_choice, system_dark);
         theme::apply(&cc.egui_ctx, &palette);
+        cc.egui_ctx.set_zoom_factor(zoom_factor(settings.zoom));
 
         let qpdf_path = qpdf::locate(settings.qpdf_path.as_deref());
         let qpdf_version = qpdf_path.as_deref().and_then(qpdf::version);
@@ -114,6 +117,7 @@ impl PdfManagerApp {
             files: Vec::new(),
             selected: BTreeSet::new(),
             anchor: None,
+            drag_from: None,
             include_subfolders: settings.include_subfolders,
             last_input_folder: settings.last_input_folder.clone(),
             settings,
@@ -404,6 +408,12 @@ impl PdfManagerApp {
         self.settings.save();
     }
 
+    fn set_zoom(&mut self, ctx: &egui::Context, percent: u32) {
+        self.settings.zoom = percent;
+        self.save_settings();
+        ctx.set_zoom_factor(zoom_factor(percent));
+    }
+
     fn set_theme(&mut self, ctx: &egui::Context, choice: ThemeChoice) {
         self.settings.theme = choice;
         self.save_settings();
@@ -506,8 +516,13 @@ impl eframe::App for PdfManagerApp {
     }
 }
 
+/// The first design looked like "130%", so 100% is that design scaled down to match.
+fn zoom_factor(percent: u32) -> f32 {
+    percent as f32 / 100.0 * 0.78
+}
+
 fn big_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> egui::Response {
-    ui.add_enabled(enabled, egui::Button::new(text).min_size(Vec2::new(0.0, 34.0)))
+    ui.add_enabled(enabled, egui::Button::new(text).min_size(Vec2::new(0.0, 32.0)))
 }
 
 impl PdfManagerApp {
@@ -517,7 +532,7 @@ impl PdfManagerApp {
             logo(ui, 46.0);
             ui.vertical(|ui| {
                 ui.add_space(2.0);
-                ui.label(RichText::new("PDF Manager").size(21.0).strong());
+                ui.label(RichText::new("PDF Manager -R").size(21.0).strong());
                 ui.label(RichText::new("Combine, merge, extract and protect PDFs").size(13.0).color(p.muted));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -527,14 +542,31 @@ impl PdfManagerApp {
                     let b = egui::Button::new(label)
                         .fill(if on { p.accent_soft } else { p.button })
                         .stroke(Stroke::new(if on { 2.0 } else { 1.0 }, if on { p.accent } else { p.border }))
-                        .min_size(Vec2::new(0.0, 34.0));
+                        .min_size(Vec2::new(0.0, 32.0));
                     if ui.add(b).clicked() {
                         choice = value;
                     }
                 }
                 ui.label("Theme:");
-                ui.add_space(24.0);
-                if ui.add(egui::Button::new("?  Help").min_size(Vec2::new(100.0, 38.0))).clicked() {
+                ui.add_space(18.0);
+                let mut zoom = self.settings.zoom;
+                for value in crate::settings::ZOOMS.iter().rev() {
+                    let on = self.settings.zoom == *value;
+                    let b = egui::Button::new(format!("{value}%"))
+                        .fill(if on { p.accent_soft } else { p.button })
+                        .stroke(Stroke::new(if on { 2.0 } else { 1.0 }, if on { p.accent } else { p.border }))
+                        .min_size(Vec2::new(0.0, 32.0));
+                    if ui.add(b).on_hover_text("Make the whole window smaller or bigger").clicked() {
+                        zoom = *value;
+                    }
+                }
+                ui.label("Zoom:");
+                ui.add_space(18.0);
+                if zoom != self.settings.zoom {
+                    let ctx = ui.ctx().clone();
+                    self.set_zoom(&ctx, zoom);
+                }
+                if ui.add(egui::Button::new("?  Help").min_size(Vec2::new(80.0, 32.0))).clicked() {
                     let topic = help::topic_for(self.op);
                     self.help.open_topic(topic);
                 }
@@ -606,6 +638,8 @@ impl PdfManagerApp {
         let mut clicked: Option<usize> = None;
         let mut double_clicked: Option<usize> = None;
         let mut toggled: Vec<usize> = Vec::new();
+        let mut drag_started: Option<usize> = None;
+        let mut row_rects: Vec<(usize, egui::Rect)> = Vec::new();
 
         egui::Frame::new()
             .fill(p.surface)
@@ -622,6 +656,7 @@ impl PdfManagerApp {
                     .min_scrolled_height(0.0)
                     .max_scroll_height(height - 36.0)
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center));
+                table = table.column(Column::exact(26.0));
                 if merge {
                     table = table.column(Column::exact(50.0));
                 }
@@ -641,6 +676,7 @@ impl PdfManagerApp {
                                 ui.label(RichText::new(text).strong());
                             });
                         };
+                        cell("", &mut h);
                         if merge {
                             cell("Use", &mut h);
                         }
@@ -662,6 +698,24 @@ impl PdfManagerApp {
                             let i = row.index();
                             row.set_selected(selected.contains(&i));
                             let f = &mut files[i];
+                            row.col(|ui| {
+                                // The handle: press and drag it to move this PDF up or down the list.
+                                let (rect, resp) = ui.allocate_exact_size(Vec2::new(20.0, 26.0), Sense::click_and_drag());
+                                if resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                                }
+                                if resp.dragged() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                                }
+                                if resp.drag_started() {
+                                    drag_started = Some(i);
+                                }
+                                let color = if resp.hovered() || resp.dragged() { p.accent } else { p.muted };
+                                for k in -1..=1 {
+                                    let y = rect.center().y + k as f32 * 4.5;
+                                    ui.painter().line_segment([egui::pos2(rect.center().x - 6.0, y), egui::pos2(rect.center().x + 6.0, y)], Stroke::new(1.5, color));
+                                }
+                            });
                             if merge {
                                 row.col(|ui| {
                                     ui.add_space(12.0);
@@ -707,6 +761,7 @@ impl PdfManagerApp {
                             row.col(|ui| {
                                 ui.label(RichText::new(f.folder()).color(p.muted));
                             });
+                            row_rects.push((i, row.response().rect));
                             if row.response().double_clicked() {
                                 double_clicked = Some(i);
                             }
@@ -727,6 +782,42 @@ impl PdfManagerApp {
                     );
                 }
             });
+
+        // Dragging a row by its handle.
+        if let Some(i) = drag_started {
+            self.drag_from = Some(i);
+        }
+        if let Some(from) = self.drag_from {
+            let ctx = ui.ctx().clone();
+            if let (Some(pos), false) = (ctx.pointer_latest_pos(), row_rects.is_empty()) {
+                let mut insert = row_rects.last().map(|(i, _)| i + 1).unwrap_or(0);
+                for (i, r) in &row_rects {
+                    if pos.y < r.center().y {
+                        insert = *i;
+                        break;
+                    }
+                }
+                let line_y = row_rects.iter().find(|(i, _)| *i == insert).map(|(_, r)| r.top()).unwrap_or_else(|| row_rects.last().unwrap().1.bottom());
+                let x0 = row_rects[0].1.left();
+                let x1 = row_rects[0].1.right();
+                let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("drag-line")));
+                painter.line_segment([egui::pos2(x0, line_y), egui::pos2(x1, line_y)], Stroke::new(3.0, p.accent));
+                ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+                if ctx.input(|i| i.pointer.any_released()) {
+                    self.drag_from = None;
+                    if from < self.files.len() {
+                        let item = self.files.remove(from);
+                        let to = if insert > from { insert - 1 } else { insert }.min(self.files.len());
+                        self.files.insert(to, item);
+                        self.selected = BTreeSet::from([to]);
+                        self.anchor = Some(to);
+                        self.list_changed();
+                    }
+                }
+            } else if ctx.input(|i| i.pointer.any_released()) {
+                self.drag_from = None;
+            }
+        }
 
         if let Some(i) = double_clicked {
             self.ask_password_for(i);
@@ -763,7 +854,7 @@ impl PdfManagerApp {
         let gap = 10.0;
         let total = ui.available_width();
         let w = ((total - gap * 7.0) / 8.0).floor();
-        let h = 86.0;
+        let h = 70.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for op in Op::ALL {
@@ -773,18 +864,18 @@ impl PdfManagerApp {
                 let stroke = Stroke::new(if on { 2.0 } else { 1.0 }, if on { p.accent } else { p.border });
                 ui.painter().rect_filled(rect, CornerRadius::same(3), fill);
                 ui.painter().rect_stroke(rect, CornerRadius::same(3), stroke, StrokeKind::Inside);
-                ui.painter().text(rect.center_top() + Vec2::new(0.0, 14.0), egui::Align2::CENTER_TOP, op.icon(), egui::FontId::proportional(24.0), p.text);
+                ui.painter().text(rect.center_top() + Vec2::new(0.0, 8.0), egui::Align2::CENTER_TOP, op.icon(), egui::FontId::proportional(22.0), p.text);
                 let label = op.label();
                 let font = egui::FontId::proportional(14.5);
                 // Long names go onto two lines.
                 if let Some(space) = label.find(" & ").map(|i| i + 2).or_else(|| label.find(" / ").map(|i| i + 2)).or_else(|| (label.len() > 14).then(|| label.find(' ').unwrap_or(0))) {
                     if space > 0 {
                         let (a, b) = label.split_at(space);
-                        ui.painter().text(rect.center_top() + Vec2::new(0.0, 46.0), egui::Align2::CENTER_TOP, a.trim(), font.clone(), p.text);
-                        ui.painter().text(rect.center_top() + Vec2::new(0.0, 63.0), egui::Align2::CENTER_TOP, b.trim(), font, p.text);
+                        ui.painter().text(rect.center_top() + Vec2::new(0.0, 33.0), egui::Align2::CENTER_TOP, a.trim(), font.clone(), p.text);
+                        ui.painter().text(rect.center_top() + Vec2::new(0.0, 49.0), egui::Align2::CENTER_TOP, b.trim(), font, p.text);
                     }
                 } else {
-                    ui.painter().text(rect.center_top() + Vec2::new(0.0, 54.0), egui::Align2::CENTER_TOP, label, font, p.text);
+                    ui.painter().text(rect.center_top() + Vec2::new(0.0, 41.0), egui::Align2::CENTER_TOP, label, font, p.text);
                 }
                 if resp.clicked() && !on {
                     self.op = op;
@@ -795,8 +886,8 @@ impl PdfManagerApp {
         ui.add_space(4.0);
 
         egui::Frame::new().fill(p.surface).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
-            ui.set_min_height(186.0);
-            ui.set_max_height(186.0);
+            ui.set_min_height(150.0);
+            ui.set_max_height(150.0);
             ui.set_width(ui.available_width());
             match self.op {
                 Op::Combine => self.options_combine(ui),
@@ -954,29 +1045,32 @@ impl PdfManagerApp {
         let p = self.palette;
         ui.label(RichText::new("3. Choose where to save").size(16.0).strong());
         ui.add_space(2.0);
-        let browse_w = 130.0;
-        let label_w = 118.0;
-        let edit_w = (ui.available_width() - label_w - browse_w - 48.0).max(200.0);
+        // Folder and file name side by side on one row.
+        let browse_w = 112.0;
+        let spacing = ui.spacing().item_spacing.x;
+        let fixed = 58.0 + browse_w + 74.0 + 34.0 + spacing * 6.0;
+        let edit_total = (ui.available_width() - fixed).max(300.0);
+        let folder_w = (edit_total * 0.62).floor();
+        let name_w = edit_total - folder_w;
         ui.horizontal(|ui| {
-            ui.add_sized([label_w, 28.0], egui::Label::new("Output folder:"));
-            ui.add_sized([edit_w, 30.0], egui::TextEdit::singleline(&mut self.output_folder).hint_text("Choose the folder to save in"));
-            if ui.add(egui::Button::new("📂  Browse…").min_size(Vec2::new(browse_w, 34.0))).clicked() {
+            ui.add_sized([58.0, 28.0], egui::Label::new("Folder:"));
+            ui.add_sized([folder_w, 30.0], egui::TextEdit::singleline(&mut self.output_folder).hint_text("Choose the folder to save in"));
+            if ui.add(egui::Button::new("📂  Browse…").min_size(Vec2::new(browse_w, 30.0))).clicked() {
                 if let Some(folder) = rfd::FileDialog::new().set_title("Choose where to save").pick_folder() {
                     self.output_folder = folder.to_string_lossy().into_owned();
                 }
             }
-        });
-        ui.horizontal(|ui| {
-            ui.add_sized([label_w, 28.0], egui::Label::new("Output file name:"));
+            ui.add_sized([74.0, 28.0], egui::Label::new("File name:"));
             let before = self.output_name.clone();
-            ui.add_sized([edit_w, 30.0], egui::TextEdit::singleline(&mut self.output_name));
+            ui.add_sized([name_w, 30.0], egui::TextEdit::singleline(&mut self.output_name));
             ui.label(".pdf");
             if self.output_name != before {
                 self.name_edited = !self.output_name.trim().is_empty();
             }
-        });        let preview = self.preview();
+        });
+        let preview = self.preview();
         ui.horizontal(|ui| {
-            ui.add_space(126.0);
+            ui.add_space(64.0);
             ui.colored_label(p.muted, preview);
         });
         ui.horizontal(|ui| {
@@ -989,7 +1083,7 @@ impl PdfManagerApp {
                 if ui.checkbox(&mut self.extra_password, "Protect with a password").changed() && self.extra_password {
                     self.show_extra_password = true;
                 }
-                if ui.add(egui::Button::new("🔒  Password…").min_size(Vec2::new(0.0, 32.0))).clicked() {
+                if ui.add(egui::Button::new("🔒  Password…").min_size(Vec2::new(0.0, 28.0))).clicked() {
                     self.show_extra_password = true;
                 }
             });
@@ -998,7 +1092,7 @@ impl PdfManagerApp {
                 if ui.checkbox(&mut self.extra_stamp, "Add a stamp / background").changed() && self.extra_stamp {
                     self.show_extra_stamp = true;
                 }
-                if ui.add(egui::Button::new("◈  Stamp & Background…").min_size(Vec2::new(0.0, 32.0))).clicked() {
+                if ui.add(egui::Button::new("◈  Stamp & Background…").min_size(Vec2::new(0.0, 28.0))).clicked() {
                     self.show_extra_stamp = true;
                 }
             });
@@ -1026,27 +1120,27 @@ impl PdfManagerApp {
             ui.label(text);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.busy() {
-                    let cancel = egui::Button::new(RichText::new("✕  Cancel").size(16.0).strong()).min_size(Vec2::new(150.0, 50.0));
+                    let cancel = egui::Button::new(RichText::new("✕  Cancel").size(15.0).strong()).min_size(Vec2::new(120.0, 38.0));
                     if ui.add(cancel).clicked() {
                         self.cancel_run();
                     }
                     ui.spinner();
                 } else {
                     let label = self.run_label();
-                    let run = egui::Button::new(RichText::new(label).size(16.0).strong().color(p.accent_text))
+                    let run = egui::Button::new(RichText::new(label).size(15.0).strong().color(p.accent_text))
                         .fill(p.accent)
-                        .min_size(Vec2::new(240.0, 50.0));
+                        .min_size(Vec2::new(190.0, 38.0));
                     if ui.add(run).clicked() {
                         self.begin_run();
                     }
                 }
                 let has = !self.last_outputs.is_empty();
-                if ui.add_enabled(has, egui::Button::new("📁  Open Folder").min_size(Vec2::new(0.0, 46.0))).clicked() {
+                if ui.add_enabled(has, egui::Button::new("📁  Open Folder").min_size(Vec2::new(0.0, 32.0))).clicked() {
                     if let Some(dir) = self.last_outputs.first().and_then(|f| f.parent()) {
                         let _ = open_path(dir);
                     }
                 }
-                if ui.add_enabled(has, egui::Button::new("📄  Open File").min_size(Vec2::new(0.0, 46.0))).clicked() {
+                if ui.add_enabled(has, egui::Button::new("📄  Open File").min_size(Vec2::new(0.0, 32.0))).clicked() {
                     if let Some(f) = self.last_outputs.first() {
                         let _ = open_path(f);
                     }
@@ -1059,7 +1153,7 @@ impl PdfManagerApp {
         });
         if self.show_details {
             ui.add_space(4.0);
-            egui::ScrollArea::vertical().max_height(90.0).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(60.0).show(ui, |ui| {
                 ui.add(egui::TextEdit::multiline(&mut self.details).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace).interactive(false));
             });
         }
@@ -1309,7 +1403,6 @@ fn open_path(path: &Path) -> std::io::Result<()> {
     let mut cmd = std::process::Command::new("xdg-open");
     cmd.arg(path).spawn().map(|_| ())
 }
-
 
 
 
