@@ -55,7 +55,7 @@ The program looks for QPDF in this order: a `qpdf` folder next to the program (`
 
 | System | Download used |
 |---|---|
-| Windows, x86_64 | `qpdf-12.4.2-mingw64.zip` |
+| Windows, x86_64 | `qpdf-12.4.2-msvc64.zip` |
 | Windows, ARM64 | `qpdf-12.4.2-msvc-arm64.zip` |
 | macOS, Apple silicon | `qpdf-12.4.2-bin-macos-arm64.zip` |
 | macOS, Intel | `qpdf-12.4.2-bin-macos-x86_64.zip` |

@@ -3,7 +3,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\fetch-qpdf.ps1 [-Target windows-x86_64|windows-arm64] [-Dest folder]
 #
-# windows-x86_64 uses the MinGW build (it needs no Visual C++ runtime); windows-arm64 the MSVC one.
+# Both Windows targets use the MSVC builds (much faster than the MinGW one); their zips include the Visual C++ runtime files in bin.
 # Release page: https://github.com/qpdf/qpdf/releases/tag/v12.4.2
 param(
     [string]$Target = '',
@@ -17,7 +17,7 @@ if (-not $Target) {
     $Target = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'windows-arm64' } else { 'windows-x86_64' }
 }
 switch ($Target) {
-    'windows-x86_64' { $zip = "qpdf-$Version-mingw64.zip";    $sha = '773d2fa0c7d161e2271430734338e560a07b25d0edf11ceee8e53de435012766' }
+    'windows-x86_64' { $zip = "qpdf-$Version-msvc64.zip";    $sha = 'db87077e683630c1217e0e8f9a20a9749d952ab676e881c3689187763a5de25d' }
     'windows-arm64'  { $zip = "qpdf-$Version-msvc-arm64.zip"; $sha = '2b5d7740a2513d8a841116692dc2cf7efe83f35262386ebab18bed35fbf15ab1' }
     default { throw "Unknown target: $Target" }
 }
